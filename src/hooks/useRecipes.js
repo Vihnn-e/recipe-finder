@@ -2,33 +2,21 @@ import { useEffect, useState } from "react";
 import { searchMeals } from "../api/mealApi";
 
 export function useRecipes(query) {
-  const [recipes, setRecipes] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const text = query.trim();
+  const [result, setResult] = useState({ text: "", recipes: [], error: "" });
 
   useEffect(() => {
-    const text = query.trim();
-
-    if (!text) {
-      setRecipes([]);
-      setError("");
-      setLoading(false);
-      return;
-    }
+    if (!text) return;
 
     const controller = new AbortController();
 
-    setLoading(true);
-    setError("");
-
     const timer = setTimeout(() => {
       searchMeals(text, controller.signal)
-        .then(setRecipes)
+        .then((recipes) => setResult({ text, recipes, error: "" }))
         .catch((err) => {
-          if (err.name !== "AbortError") setError(err.message);
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false);
+          if (err.name !== "AbortError") {
+            setResult({ text, recipes: [], error: err.message });
+          }
         });
     }, 400);
 
@@ -36,7 +24,11 @@ export function useRecipes(query) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [text]);
+
+  const loading = Boolean(text) && result.text !== text;
+  const recipes = text ? result.recipes : [];
+  const error = text && result.text === text ? result.error : "";
 
   return { recipes, loading, error };
 }
